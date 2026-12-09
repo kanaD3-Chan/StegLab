@@ -1,0 +1,7 @@
+/target/
+/dist/
+/.steglab_runtime/
+/.ai-memory-keeper/
+opencode.jsonc
+__pycache__/
+*.pyc

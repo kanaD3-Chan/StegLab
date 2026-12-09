@@ -1,0 +1,16 @@
+[package]
+name = "steg-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "StegLab 命令行、实验样本生成与批量批改工具"
+
+[[bin]]
+name = "steg-cli"
+path = "src/main.rs"
+
+[dependencies]
+steg-core.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+image.workspace = true

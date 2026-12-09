@@ -1,0 +1,35 @@
+[workspace]
+members = [
+    "crates/steg-core",
+    "crates/steg-gui",
+    "crates/steg-cli",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+
+[workspace.dependencies]
+steg-core = { path = "crates/steg-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
+hound = "3.5"
+rustfft = "6.2"
+crc32fast = "1.4"
+sha2 = "0.10"
+rand = "0.8"
+rand_chacha = "0.3"
+clap = { version = "4.5", features = ["derive"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# 让测试中的 FFT / 图像处理依赖以优化模式运行，避免 debug 构建下倒谱测试过慢。
+[profile.dev.package."*"]
+opt-level = 2

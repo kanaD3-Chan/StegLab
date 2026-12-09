@@ -1,0 +1,19 @@
+[package]
+name = "steg-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "StegLab 核心算法层：图像 / 音频 / 文本隐写、分析指标、实验生成与批改"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+image.workspace = true
+hound.workspace = true
+rustfft.workspace = true
+crc32fast.workspace = true
+flate2 = "1"
+sha2.workspace = true
+rand.workspace = true
+rand_chacha.workspace = true

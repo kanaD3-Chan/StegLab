@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>跨模态隐写与 CTF 取证 · 授课讲稿</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 18mm; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body {
+  font-family: "Microsoft YaHei", "Segoe UI", "Noto Sans CJK SC", sans-serif;
+  font-size: 10.4pt;
+  line-height: 1.72;
+  color: #182430;
+  margin: 0;
+}
+h1 {
+  font-size: 22pt;
+  text-align: center;
+  color: #083f3d;
+  margin: 0 0 8pt;
+  letter-spacing: 0.02em;
+}
+h2 {
+  font-size: 15pt;
+  color: #0b6b68;
+  border-bottom: 1.5px solid #9fd7d3;
+  padding-bottom: 4px;
+  margin: 18pt 0 8pt;
+  page-break-before: always;
+  page-break-after: avoid;
+}
+h2:first-of-type { page-break-before: avoid; }
+h3 {
+  font-size: 12pt;
+  color: #12595a;
+  margin: 12pt 0 4pt;
+  page-break-after: avoid;
+}
+p { margin: 5pt 0; }
+strong { color: #0b4545; }
+blockquote {
+  margin: 7pt 0;
+  padding: 6pt 10pt;
+  background: #f2fbfa;
+  border-left: 4px solid #40e7d9;
+  color: #31525a;
+}
+code {
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-size: 9.2pt;
+  background: #eef4f7;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+pre {
+  background: #f4f7f9;
+  border-left: 3px solid #40e7d9;
+  padding: 7pt 9pt;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 8.8pt;
+  line-height: 1.5;
+}
+pre code { background: none; padding: 0; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.8pt;
+  margin: 8pt 0 10pt;
+  page-break-inside: avoid;
+}
+th, td {
+  border: 1px solid #cfd8e3;
+  padding: 4pt 5pt;
+  vertical-align: top;
+}
+th { background: #eaf6f5; color: #083f3d; }
+tr:nth-child(even) td { background: #fafcfd; }
+ul, ol { margin: 4pt 0 7pt; padding-left: 20pt; }
+li { margin: 2pt 0; }
+hr { border: none; border-top: 1px solid #dbe4ec; margin: 12pt 0; }
+a { color: #0b6b68; text-decoration: none; }
+.title-block {
+  border: 2px solid #b9e6e2;
+  border-radius: 10px;
+  padding: 12pt 14pt;
+  margin-bottom: 14pt;
+  background: linear-gradient(135deg, #f3fffd, #f7fbff);
+}
+.title-block .sub {
+  text-align: center;
+  color: #456;
+  font-size: 9.5pt;
+}
+@media print {
+  a { color: #0b6b68; }
+  h2 { break-before: page; }
+}
+</style>
+</head>
+<body>
+<div class="title-block">
+  <div class="sub">StegLab · 图像 / 音频 / 文本隐写与 CTF 取证 · 授课讲稿</div>
+</div>
+<h1>跨模态隐写与 CTF 取证：图像 · 音频 · 文本（授课讲稿）</h1>
+<blockquote>
+<p><strong>课程定位</strong>：本讲稿围绕<strong>图像、音频、文本</strong>三大载体，梳理信息隐藏的嵌入原理、CTF 取证顺序与常见工具链，并对齐 StegLab 轻量工具箱：图像 LSB / PNG Chunk / EOF / 通道位平面 / LSB 扫描，音频 WAV LSB / STFT 高频语谱图，文本零宽字符 / 同形字 / 行尾空白，以及文件头尾、strings、内嵌文件提取。配套 <a href="file:///C:/Users/sunsi/Desktop/项目代码/Web与应用/YMDG-BM.github.io/src/.vuepress/public/slides/steglab/index.html">跨模态隐写与 CTF 取证 HTML 幻灯片</a>（共 11 页）使用。</p>
+</blockquote>
+<hr>
+<h2>课程结构与节奏安排（约 30–35 分钟）</h2>
+<table>
+<thead>
+<tr>
+<th>章节</th>
+<th>对应页码</th>
+<th>讲授重点</th>
+<th>建议用时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>第 1 讲 · 课程导论</td>
+<td>P01</td>
+<td>三大模态载体特性与隐写“核心三问”</td>
+<td>2 min</td>
+</tr>
+<tr>
+<td>第 2 讲 · 基础理论</td>
+<td>P02</td>
+<td>隐写 vs 加密、三角权衡、UTF-8 字节表象与本质</td>
+<td>3 min</td>
+</tr>
+<tr>
+<td>第 3 讲 · 通用编码底座</td>
+<td>P03</td>
+<td>裸流 <code>\0</code> vs 结构化帧头、CRC32 与 PRNG 槽位洗牌</td>
+<td>3 min</td>
+</tr>
+<tr>
+<td>第 4 讲 · 图像空域</td>
+<td>P04</td>
+<td>空域 LSB、PSNR、位平面切片、PRNG 边界与 PoV 卡方效应</td>
+<td>4 min</td>
+</tr>
+<tr>
+<td>第 5 讲 · 图像结构域</td>
+<td>P05</td>
+<td>PNG 二进制块规范、第 5 比特语义位与 <code>IEND</code> EOF 尾附</td>
+<td>3 min</td>
+</tr>
+<tr>
+<td>第 6 讲 · 图像 CTF 取证</td>
+<td>P06</td>
+<td>魔术字节、文件尾、strings、内嵌文件、通道/位平面、差分与 LSB 扫描</td>
+<td>4 min</td>
+</tr>
+<tr>
+<td>第 7 讲 · 音频时域</td>
+<td>P07</td>
+<td>16-bit PCM 量化噪声等效、SNR 公式与有损心理声学清洗</td>
+<td>3 min</td>
+</tr>
+<tr>
+<td>第 8 讲 · 音频时频域</td>
+<td>P08</td>
+<td>ISTFT 高频谱图绘制、相位连续性与时频测不准权衡</td>
+<td>4 min</td>
+</tr>
+<tr>
+<td>第 9 讲 · 音频 CTF 取证</td>
+<td>P09</td>
+<td>WAV 头尾、高频语谱图直读、1–2 bit LSB 与试听/CLI 复核</td>
+<td>4 min</td>
+</tr>
+<tr>
+<td>第 10 讲 · 文本隐写</td>
+<td>P10</td>
+<td>Unicode 零宽字符、跨脚本同形字欺骗与 SNOW 行尾空白</td>
+<td>3 min</td>
+</tr>
+<tr>
+<td>第 11 讲 · 全景矩阵收束</td>
+<td>P11</td>
+<td>9 项跨模态隐写/取证技术横向对比与三条通用原则</td>
+<td>2 min</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>第 1 讲 · 课程导论：为什么信息可以“藏在常识里”？（P01）</h2>
+<p>大家好，今天我们用一套完整的理论主线，把<strong>图像、音频、文本</strong>这三种最常见数字媒体背后的隐写术（Steganography）讲透。</p>
+<p>在展开任何公式和格式细节之前，大家先建立一个核心直觉：我们平时在电脑上看到的图片、听到的声音、复制粘贴的文字，<strong>肉眼看到或耳朵听到的体验，与它们在硬盘、内存和网络中真实的二进制表示之间，存在着巨大的“信息落差”</strong>。隐写术所利用的，正是人类感官系统的生理盲区，以及文件格式规范与字符编码标准中天然允许的冗余语义。</p>
+<p>整套课程围绕三个始终贯穿的核心问题展开：</p>
+<ol>
+<li><strong>信息如何藏进去（Embedding）</strong>：每种模态里哪里有不被人感知、也不影响正常打开的冗余空间？</li>
+<li><strong>痕迹如何暴露（Steganalysis）</strong>：当视觉与听觉看起来完全正常时，分析者如何用统计学、信号变换或格式树抓出破绽？</li>
+<li><strong>失真后谁还活着（Robustness）</strong>：载体经过压缩、转码、重采样、编辑器另存甚至复制清洗之后，藏进去的比特还剩下多少？</li>
+</ol>
+<p>带着这三个问题，我们先花两分钟把隐写术在信息安全体系里的位置锚定清楚。</p>
+<hr>
+<h2>第 2 讲 · 基础理论：隐写 vs 加密与核心三角权衡（P02）</h2>
+<h3>1. 保护“内容”与保护“存在性”</h3>
+<p>很多同学第一次接触信息隐藏时，会问：“既然已经有 AES、ChaCha20 这么强的加密算法了，为什么还需要隐写术？”</p>
+<p>答案其实就一句话：<strong>密码学保护的是信息内容不被看懂，而隐写术保护的是“通信行为本身”不被察觉</strong>。</p>
+<p>当两个端点之间源源不断传输高熵随机密文时，即便攻击者彻底破译不出明文，他也能在千分之一秒内识别出“双方正在进行秘密通信”。在审查严格或抗探测的场景下，“暴露我在发密信”这件事本身就已经输了。隐写术的做法是把秘密编码进自然图片、日常音频或正常文本的冗余位里，使第三方把载密文件当成普通公开数据放行，根本无从起疑。</p>
+<p>当然，在工程与安全实践中，<strong>两者从来不是非此即彼的替代关系，而是纵深组合</strong>：规范的做法永远是<strong>先用密钥流加密明文，再将密文嵌入载体</strong>。这样即使载体的隐写痕迹不幸被统计模型识破，拦截者拿到的也只是一段高熵密文，仍然无法还原真实载荷。</p>
+<h3>2. 隐写术的核心三角权衡（Steganographic Triangle）</h3>
+<p>任何模态、任何算法的隐写设计，都受制于同一组互相拉扯的约束三角：</p>
+<ul>
+<li><strong>不可感知性（Imperceptibility）</strong>：改写载体不能造成肉眼可见的噪点/色块、人耳可辨的杂音或文字版面畸变。</li>
+<li><strong>嵌入容量（Capacity）</strong>：单位载体（每像素、每秒音频、每行文本）能够稳定携带的有效秘密比特数。</li>
+<li><strong>鲁棒性（Robustness）</strong>：载密媒体在遭遇 JPEG/MP3 有损压缩、缩放滤波、重采样或富文本清洗后，正确提取载荷的能力。</li>
+</ul>
+<blockquote>
+<p><strong>教学板书要点</strong>：这是一个典型的“不可能同时拉满”的三角——把每个像素改动位数从 1 bit 扩到 4 bit，容量立刻翻 4 倍，但画面会出现明显色阶断层；反过来为了扛住有损压缩，往往要在频域大幅强化局部能量或引入多倍冗余表决，容量必然成倍收缩。</p>
+</blockquote>
+<h3>3. 表象无异与底层字节流的反差（幻灯片 P02 交互提示）</h3>
+<p>看一段看起来再正常不过的句子：<code>隐写术的目标不是让信息无法阅读，而是让观察者根本不知道信息存在。</code></p>
+<p>在普通文本渲染器中，它刚好 32 个可见字符、断句自然、没有任何乱码。但在支持切换的“UTF-8 三视图透视台”里，一旦打开 <strong>X 光透视</strong>，字符缝隙中潜伏着整整 32 个零宽度控制码；再切到 <strong>UTF-8 Hex</strong> 视图，可以看到这 32 个不可见字符实实在在额外消耗着每个 <code>3 字节</code> 的编码空间，把整句话的字节长度从常规长度撑到了 <code>192 B</code>。这直观说明了一点：<strong>人眼看到的“零差异”，绝不等于字节层面“零存在”</strong>。</p>
+<hr>
+<h2>第 3 讲 · 通用编码底座：定界、完整性校验与 PRNG 置乱（P03）</h2>
+<p>在分别拆解图像、音频、文本之前，所有隐写系统都共享同一层<strong>编码与协议底座</strong>。初学者在自己推导隐写方案时，最容易忽略一个工程根本问题：<strong>如果一张 <code>512×512</code> 的图片在理论上能藏近 100 KB 数据，而你实际上只藏了 20 个字节，提取端从哪儿开始停下来？</strong></p>
+<h3>四阶段通用嵌入流水线</h3>
+<ol>
+<li><strong>Stage 01 · 封包（Framing）</strong>：通过结束哨兵或显式长度帧头，在连续不断的载体比特流中精确截断载荷边界。</li>
+<li><strong>Stage 02 · 混淆与校验（Encryption &amp; Integrity）</strong>：先对明文载荷计算检验值，再叠加密钥流异或加密，以区分“无载荷”“数据损坏”与“密钥错误”。</li>
+<li><strong>Stage 03 · 映射（Permutation）</strong>：决定使用顺序下标还是密码学伪随机数（PRNG）洗牌写入顺序，打散局部修改聚集。</li>
+<li><strong>Stage 04 · 物理调制（Modulation）</strong>：按照具体模态特性，把最终比特流写入像素最低位、PNG 数据块、PCM 采样或 Unicode 字符。</li>
+</ol>
+<h3>策略 A：裸字节流定界（Raw Stream）</h3>
+<p>最朴素的想法是模仿 C 语言字符串：直接把 UTF-8 或二进制字节流依次写入载体，最后额外补上一个 <code>0x00</code>（<code>\0</code>）空字节作为终止哨兵，全程零帧头开销。</p>
+<p>但它在理论上有三个天然缺陷：
+- 若秘密载荷本身（尤其是二进制或密文）碰巧出现 <code>0x00</code> 字节，提取会在半途被提前腰斩；
+- 若把同一套提取逻辑跑在一张<strong>根本没嵌入秘密</strong>的自然图片上，随机像素最低位每隔几百个像素就会凑巧组合出连续几个可打印字符，最终才撞上 <code>0x00</code>，导致分析器误以为提取到了“假文本”；
+- 毫无检错能力，一旦传输过程中改坏了一个比特，提取结果只能静默错乱。</p>
+<h3>策略 B：结构化帧头（Framed Protocol）与口令语义</h3>
+<p>更严密的编码底座会设计自同步结构化帧头：</p>
+<pre><code class="language-text">+------------+--------+--------+------------+------------+--------------------+
+| Magic (4B) | Ver 1B | Flags  | Len (4B BE)| CRC32 (4B) | Body (明文或密文)  |
++------------+--------+--------+------------+------------+--------------------+
+</code></pre>
+<ul>
+<li><strong>Magic（4B）</strong>：固定魔数标识，用于在盲提取时快速判别是否存在有效协议帧；</li>
+<li><strong>Ver / Flags（1B + 1B）</strong>：标识协议版本号与是否加密等能力标志；</li>
+<li><strong>Len（4B 大端无符号整数 <code>u32</code>）</strong>：精确指定载荷长度，允许 Body 自由包含任意 <code>0x00</code> 字节；</li>
+<li><strong>CRC32（4B 明文校验）</strong>：关键设计在于 <strong>CRC32 始终针对原始明文计算</strong>。当启用口令加密（例如由 <code>SHA-256(Key || Magic)</code> 派生 <code>ChaCha20</code> 密钥流异或加密 <code>Body</code>）时：若 Magic 匹配说明载体里<strong>确实有帧</strong>，解密后比对 CRC32 若失败，就能明确给出“<strong>载荷存在，但口令错误或局部损坏</strong>”的精确诊断。</li>
+</ul>
+<p>同时注意安全权衡：明文帧头便于快速自同步定位，但固定 4 字节 Magic 如果顺序贴在载体最前 32 比特位置，反而给逆向扫描提供了明显的特征签名的抓手，因此高安全性设计往往将其与 <strong>PRNG 槽位索引置乱</strong>结合使用。</p>
+<hr>
+<h2>第 4 讲 · 图像隐写（一）：空域 LSB 与位平面 / 统计取证（P04）</h2>
+<p>现在我们正式进入第一大模态：<strong>图像隐写</strong>，先看最经典的<strong>空域最低有效位（Spatial LSB, Least Significant Bit）</strong>。</p>
+<h3>1. 像素最低位的数学容差与容量公式</h3>
+<p>真彩色 RGB 图像通常用 <code>8 bit</code>（<code>0..255</code>）表示每个通道亮度。如果我们将秘密比特依次写入某个像素通道的最低有效位 <code>Bit 0</code>，数值变化被严格限制在 <code>{−1, 0, +1}</code> 之内。由于人类视觉系统（HVS）对超过数十分之一亮度等级的高频微弱跳变几乎无感，整幅图像主观上看不出丝毫失真。</p>
+<p>其理论字节容量与峰值信噪比度量如下：</p>
+<ul>
+<li><strong>最大容量</strong>：<code>C = floor(W × H × C_ch × b / 8)</code>（字节），其中 <code>W, H</code> 为宽高，<code>C_ch</code> 为通道数（如 RGB 为 3），<code>b</code> 为每通道嵌入比特数。例如 <code>512 × 512</code> 的 RGB 图像在 <code>b = 1</code> 时，容量约为 <code>98,304 B ≈ 96 KB</code>。</li>
+<li><strong>失真评估（MSE 与 PSNR）</strong>：若仅修改约 <code>1/4</code> 图像的 <code>Bit 0</code>（如演示中约 <code>98.2k</code> 个通道值偏移 <code>±1</code>），均方误差 <code>MSE = 改动比特数 / (W × H × C_ch) ≈ 0.125</code>，代入 <code>PSNR = 10 · log10(255² / MSE)</code> 可得 <strong>57.17 dB</strong>，远超人眼难以辨识的 <code>35–40 dB</code> 门槛。</li>
+</ul>
+<p>同时必须清醒地认识<strong>位深权衡</strong>：当 <code>b = 1</code> 时单通道最大误差仅为 <code>1/255</code>；但若贪图容量提高到每通道 <code>4 bit</code>，最大误差瞬间膨胀到 <code>±15</code>，大面积平滑渐变天空或阴影区域会出现肉眼刺眼的“等高线状色阶断层”。</p>
+<h3>2. 视觉无感，却在三种检测手段下暴露无遗</h3>
+<p>很多初学者以为“肉眼看不出 + PSNR 57 dB”就意味着安全，其实正好相反——空域 LSB 在隐写分析视角下极其脆弱，主要有三条暴露路径：</p>
+<ol>
+<li><strong>位平面切片（Bit-Plane Slicing）</strong>：
+   把每个 8-bit 通道竖向拆解为 <code>Bit 7</code>（最高位）到 <code>Bit 0</code>（最低位）一共八张二值平面。自然图像中，物体的宏观轮廓和阴影主要集中在 <code>Bit 7..Bit 4</code>；而如果写密端采用<strong>从上到下顺序扫描嵌入</strong>，把 <code>Bit 0</code> 或<strong>载密与原图差分放大 ×64</strong> 视图铺开时，图像顶部会立即出现一条密度均匀、轮廓突兀的高频白噪带，下面紧跟着一条清晰的“写入截断线”。</li>
+<li><strong>PRNG 像素置乱及其理论极限</strong>：
+   为了消除顺序扫描留下的“顶部噪声块”，隐写方可以由共享密钥驱动伪随机数生成器（PRNG）对所有 <code>(x, y, c)</code> 槽位索引做一次均匀洗牌，将写入修改分散到整幅图幅中。在幻灯片交互模拟器里拨动 <strong>PRNG 开关</strong>，确实能立刻抹除顶部的视觉截断边线。
+   <strong>然而，PRNG 置乱并没有减少修改的总比特数</strong>——原本集中在前几行的扰动被平摊到了全图，仍然会被一阶/高阶像素统计特性捕获。</li>
+<li><strong>PoV 成对值效应（Pairs of Values，卡方检验基础）</strong>：
+   这是经典 LSB 隐写分析最具美感的洞察。观察任意灰阶偶数值 <code>2m</code> 与其紧邻奇数值 <code>2m+1</code>：它们的高 7 位完全相同，仅仅最低位一个是 <code>0</code>、一个是 <code>1</code>。
+   - 在未改动的自然图像里，<code>2m</code> 和 <code>2m+1</code> 的像素频数（例如 <code>126</code> 出现次数与 <code>127</code> 出现次数）由于亮度斜坡的存在通常并不相等；
+   - 一旦向最低位写入均匀分布的密文 0/1 比特流，原本的 <code>2m</code> 有 <code>50%</code> 概率保持为 <code>2m</code>、有 <code>50%</code> 概率跳变成 <code>2m+1</code>，同理 <code>2m+1</code> 也会有一半跳回 <code>2m</code>。当全图或局部大比例嵌入后，直方图中每对 <code>(2m, 2m+1)</code> 的柱高就会被迫<strong>拉平相等</strong>！基于 <code>(2m, 2m+1)</code> 期望均值偏差计算的卡方（<code>χ²</code>）统计量，甚至无需原图对比就能直接给出“某张图经历了 100% / 50% 随机 LSB 替换”的概率判定。</li>
+</ol>
+<p>最后还要记住第四点：<strong>有损重建即毁灭</strong>。空域 LSB 寄生在精确的整数像素值上，只要图像经由 JPEG 有损压缩、缩放重采样或锐化滤波重建一遍，像素最低位立刻被浮点舍入彻底洗牌，隐藏比特瞬间归零。</p>
+<hr>
+<h2>第 5 讲 · 图像隐写（二）：PNG 容器结构层（Chunk 注入与 EOF 尾附）（P05）</h2>
+<p>上节课看到，直接动像素不仅会在统计直方图里露馅，容量也永远受制于画面分辨率 <code>W × H</code>。那我们能否换个赛道：<strong>完全不碰像素矩阵里的任何一个字节</strong>，让像素 PSNR 保持数学意义上的正无穷 <code>∞</code>？</p>
+<p>答案就是利用图像文件的<strong>二进制容器结构冗余</strong>。以最典型的无损格式 PNG 为例，图片既是像素矩阵，也是严格遵循标准化块链（Chunk）协议的二进制容器。</p>
+<h3>1. PNG Chunk 结构与第 5 比特大小写语义</h3>
+<p>任何合法 PNG 文件都由一个固定的 8 字节文件头签名（<code>89 50 4E 47 0D 0A 1A 0A</code>）起头，后面首尾相接串联着若干个 Chunk。每一个 Chunk 永远遵守严格统一的四段二进制封装：</p>
+<pre><code class="language-text">[ 4B Length (Big-Endian) ] + [ 4B Chunk Type (ASCII) ] + [ Length Bytes Data ] + [ 4B CRC32(Type + Data) ]
+</code></pre>
+<p>正常渲染一张图至少需要 <code>IHDR</code>（尺寸与色彩模式头）、一个或多个 <code>IDAT</code>（Deflate 压缩像素数据）以及最后的 <code>IEND</code>（文件结束块）。有趣的地方在于 PNG 规范里有一项<strong>容错与前向兼容条款</strong>：设计者用 <code>4 字节块类型字母</code> 的<strong>大小写</strong>（也就是 ASCII 编码的第 5 比特，值为 <code>0x20</code>）来标注该块的属性：</p>
+<p>以人工构造的示例块名 <code>stEg</code> 为例：</p>
+<table>
+<thead>
+<tr>
+<th>字节位置</th>
+<th>字符与大小写</th>
+<th>PNG 规范第 5 比特语义</th>
+<th>工程意义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>第 1 字母</td>
+<td><code>s</code>（<strong>小写</strong>）</td>
+<td><strong>辅助块（Ancillary）</strong></td>
+<td>关键块必须认识；辅助块若解码器不识别，<strong>直接安全跳过</strong>且不得报错</td>
+</tr>
+<tr>
+<td>第 2 字母</td>
+<td><code>t</code>（<strong>小写</strong>）</td>
+<td><strong>私有块（Private）</strong></td>
+<td>非官方公开标准注册块，允许自定义协议使用</td>
+</tr>
+<tr>
+<td>第 3 字母</td>
+<td><code>E</code>（<strong>大写</strong>）</td>
+<td>保留位（Reserved）</td>
+<td>规范要求必须大写，以兼容现行格式校验器</td>
+</tr>
+<tr>
+<td>第 4 字母</td>
+<td><code>g</code>（<strong>小写</strong>）</td>
+<td>安全复制位（Safe-to-copy）</td>
+<td>允许不知情编辑器在保留元数据时原样搬运</td>
+</tr>
+</tbody>
+</table>
+<p>于是只需构造符合规范的 <code>[Length | "stEg" | Payload | CRC32]</code> 字节块，把它插在 <code>IDAT</code> 之后、<code>IEND</code> 之前，看图软件、浏览器解码器都会顺滑跳过它并完美呈现原图，图像像素值分毫未改。</p>
+<h3>2. <code>IEND</code> 尾部附加（EOF Append）</h3>
+<p>另一种更直接的容器技巧是 <strong>EOF 尾附</strong>：文件解析器一旦读取到 <code>IEND</code> 块（固定 12 字节 <code>00 00 00 00 49 45 4E 44 AE 42 60 82</code>）便认定图像流结束并停止向下读取。如果在 <code>IEND</code> 之后直接拼接任意长度的加密载荷甚至另一个压缩包，常规图像软件仍然照常打开无误。</p>
+<h3>3. 核心启示：格式合规 ≠ 无异常载荷</h3>
+<p>容器隐写的优势在于<strong>像素零失真、容量近乎无上限</strong>，但它的隐蔽性与鲁棒性边界非常清晰：
+- <strong>易被结构树取证秒杀</strong>：一个 Chunk 校验工具只需遍历文件头与所有区块边界，就能瞬间标红 <code>stEg</code> 这种非常规私有块，或者发现实际文件总长远远大于 <code>IEND</code> 结束偏移量；
+- <strong>一经“另存为”即抹除</strong>：只要用户把图片拖进画图、Photoshop 或社交媒体图床，服务器将其解码为像素并重新编码输出（Re-encode）一张新 PNG 或 JPEG，所有未知私有辅助块和 <code>IEND</code> 后的数据都会被当成垃圾尾缀彻底抛弃。</p>
+<hr>
+<h2>第 6 讲 · 图像 CTF 取证：先认文件，再看痕迹（P06）</h2>
+<p>前两讲站在“嵌入者”视角：怎样把比特写进像素、写进 PNG 块。现在切换到“分析者”视角。CTF 现场拿到一张可疑图片，第一反应不应该是打开 LSB 工具，而应该先回答：<strong>这到底是不是它声称的那个文件？文件尾部有没有多东西？结构里有没有可疑块？</strong></p>
+<h3>1. 第一步：不信任扩展名，先看魔术字节</h3>
+<p>文件扩展名可以被随意修改，但文件头部的<strong>魔术字节（Magic Bytes）</strong> 很难伪造。常见对应关系：</p>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>魔术字节（Hex）</th>
+<th>ASCII</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PNG</td>
+<td><code>89 50 4E 47 0D 0A 1A 0A</code></td>
+<td><code>.PNG....</code></td>
+</tr>
+<tr>
+<td>JPEG</td>
+<td><code>FF D8 FF</code></td>
+<td><code>ÿØÿ</code></td>
+</tr>
+<tr>
+<td>GIF</td>
+<td><code>47 49 46 38</code></td>
+<td><code>GIF8</code></td>
+</tr>
+<tr>
+<td>ZIP</td>
+<td><code>50 4B 03 04</code></td>
+<td><code>PK..</code></td>
+</tr>
+<tr>
+<td>PDF</td>
+<td><code>25 50 44 46</code></td>
+<td><code>%PDF</code></td>
+</tr>
+<tr>
+<td>BMP</td>
+<td><code>42 4D</code></td>
+<td><code>BM</code></td>
+</tr>
+<tr>
+<td>WAV</td>
+<td><code>52 49 46 46 ... 57 41 56 45</code></td>
+<td><code>RIFF....WAVE</code></td>
+</tr>
+</tbody>
+</table>
+<p>如果扩展名是 <code>.jpg</code>，真实类型却是 ZIP，第一层往往已经解开。StegLab 的文件分析页会直接给出真实类型、头 32/尾 64 字节 Hex 与 SHA-256。</p>
+<h3>2. 第二步：文件尾、strings 与内嵌文件</h3>
+<p><strong>文件尾</strong>是最容易被忽略的位置。PNG 逻辑上以 <code>IEND</code> 结束，JPEG 以 <code>FF D9</code> 结束，WAV 的 <code>data</code> 块声明了长度。规范文件结束之后如果还有字节，这些字节通常就是附加载荷或另一个完整文件。</p>
+<p><strong>strings</strong> 则是最廉价的突破口：搜索 <code>flag{</code>、<code>STEG{</code>、<code>CTF{</code>、Base64 片段、URL、文件路径。很多题目的 Flag 就明晃晃躺在文件尾或元数据里。</p>
+<p><strong>内嵌文件（carve）</strong> 进一步自动化：扫描 PNG/JPEG/ZIP/PDF/RAR 等签名出现的偏移，再按各自的文件尾切出来。比如一张 JPEG 尾部追加了 ZIP，<code>binwalk</code> / <code>foremost</code> 能做，StegLab 的“内嵌文件”也能做——只是范围更聚焦于常见 CTF 格式。</p>
+<h3>3. 第三步：结构层——PNG Chunk 与 JPEG 注释</h3>
+<p>PNG 是标准的块链结构：<code>[Length 4B][Type 4B][Data][CRC32 4B]</code>。除了 <code>IHDR / IDAT / IEND</code>，还允许 <code>tEXt / zTXt / iTXt</code> 文本块和私有辅助块。分析时重点看：</p>
+<ul>
+<li>是否出现非标准块（如 <code>stEg</code>）；</li>
+<li><code>tEXt</code> 的 keyword 与正文、<code>zTXt</code> 解压后的文本；</li>
+<li>每个块的 CRC 是否合法；</li>
+<li><code>IEND</code> 之后是否还有数据。</li>
+</ul>
+<p>JPEG 则要留意 <code>COM (FF FE)</code> 注释段、EXIF 元数据与异常大的文件体积。StegLab 会解析 JPEG COM 注释并显示 PNG 文本块。</p>
+<h3>4. 第四步：像素层——通道、位平面、差分与 LSB 扫描</h3>
+<p>只有结构层没有收获时，才进入像素层：</p>
+<ol>
+<li><strong>通道分离</strong>：分别查看 R / G / B / 亮度，有时 Flag 只藏在某一个通道。</li>
+<li><strong>位平面</strong>：把 bit 0–7 单独放大成黑白图。顺序 LSB 常在 bit 0 留下规则噪点带，甚至直接把文字画在某个位平面。</li>
+<li><strong>差分</strong>：有原图与载密图时，做 ×16 / ×64 / 二值差分，定位被修改的像素。</li>
+<li><strong>LSB 快速扫描</strong>：R/G/B/RGB × 低 1–4 bit × 0–7 单 bit 平面，提取一段字节流并搜索可打印字符串。它类似 <code>zsteg</code> 的轻量版，命中 <code>STEG{...}</code> 时非常直观。</li>
+</ol>
+<p>需要强调：LSB 扫描命中不等于答案。自然图像的压缩纹理也可能凑出可打印字符串，必须结合通道、位深、载荷封包（Raw / Framed）和 CRC 再验证。</p>
+<blockquote>
+<p><strong>工具边界</strong>：StegLab 覆盖 CTF 入门到中等难度的常见路径；更复杂的 DCT/FFT 水印、伪加密 ZIP、二维码、流量分析仍需 StegSolve、zsteg、binwalk、Audacity 等专用工具配合。</p>
+</blockquote>
+<hr>
+<h2>第 7 讲 · 音频隐写（一）：PCM 时域 LSB 与信噪比理论（P07）</h2>
+<p>图像的三条主线（空域 LSB → 容器结构域 → CTF 取证流程）梳通后，我们切入第二大模态：<strong>音频隐写</strong>。理解图像空域再学音频时域，几乎可以无缝迁移，只是把二维彩色像素换成了沿时间轴连续采样的一维数字脉冲编码调制（PCM）波形。</p>
+<h3>1. 离散采样的海量容量与量化噪声模型</h3>
+<p>以标准无损 CD 音质 WAV 文件（单声道 <code>44.1 kHz / 16-bit PCM</code>）为例：每秒钟连续采集 <code>44,100</code> 个声音振幅样本，每个样本使用有符号 16 位整数表示（范围 <code>-32768 .. +32767</code>）。如果我们仅修改每个样本的最低 1 个有效位 <code>Bit 0</code>：</p>
+<ul>
+<li><strong>瞬时与持续容量</strong>：单声道仅靠 <code>1-bit LSB</code> 就具备 <strong><code>44,100 bit/s ≈ 5.5 KB/s</code></strong> 的写入带宽——短短十几秒音频可容纳数十 KB 秘密载荷，远高于常规静态照片；</li>
+<li><strong>等效信噪比（SNR）</strong>：最低 <code>1 bit</code> 的最大绝对振幅变动仅为满量程 <code>32768</code> 的 <code>1/32768</code>（相对满量程噪声电平约为 <code>-90 dB</code>）。按经典波形信噪比定义计算：
+  <code>SNR (dB) = 10 · log10( ∑ s[n]² / ∑ (s'[n] − s[n])² )</code>
+  通常全曲载密后的实际 <code>SNR</code> 维持在 <strong><code>40–60 dB</code> 以上</strong>，听感上相当于向正常音乐里注入了一缕人耳根本捕捉不到的极微弱均匀量化白噪。</li>
+<li><strong>文件头透明性</strong>：嵌入只触及 WAV 容器 <code>data</code> 区内的采样低位，前部的 <code>RIFF / fmt</code> 元信息完全保持原封不动，任意硬件播放器都能照常播放。</li>
+</ul>
+<h3>2. “听不出来”背后的两个致命边界</h3>
+<p>虽然波形上改 1 个 bit 人耳极难分辨，但它和图像空域 LSB 共享同一套脆弱性与取证规律：</p>
+<ol>
+<li><strong>静音段的局部异常暴露</strong>：如果一段录音前 2 秒是彻底静默的数字零电平（振幅恒定在 <code>0</code> 附近），而我们又是从 <code>n = 0</code> 开始顺序写密，静音区的所有采样就会在 <code>0</code> 与 <code>±1</code> 之间密集跳变，形成一段虽小但在波形放大与低位熵分析里极刺耳的“规律嘶嘶底噪”。解决之道同样是用<strong>密钥流先加密载荷，再用 PRNG 对采样索引置乱</strong>，将修改平铺至整首音频的高振幅掩蔽段；</li>
+<li><strong>有损编码的心理声学清洗（Psychoacoustic Washout）</strong>：时域 LSB 只能安身在无损 WAV/FLAC PCM 样本里。只要把音频转为 <strong>MP3、AAC 或 Opus</strong>，心理声学编码器会基于人耳听觉掩蔽曲线把微弱信号成分彻底舍弃、并重做子带/MDCT 量化。重新解码回 WAV 时，原时间采样点已非原本的整数格点，最低位比特流会遭到 <strong>100% 不可逆毁坏</strong>。</li>
+</ol>
+<hr>
+<h2>第 8 讲 · 音频隐写（二）：STFT 语谱图绘制与时频测不准权衡（P08）</h2>
+<p>既然音频的一维波形在听觉和采样值上都能藏东西，那么把它投影到<strong>时间–频率二维平面</strong>呢？这就是极富视觉奇观、同时又是信号处理教学绝佳案例的 <strong>STFT 语谱图绘制（Spectrogram Art Steganography）</strong>。</p>
+<h3>1. 高频听觉盲区与 ISTFT 逆向合成原理</h3>
+<p>人类听觉系统对 <code>100 Hz – 4 kHz</code> 语音频段极其敏感，而绝大多数成年人的听力上限以及家用桌面扬声器的高频响应在 <code>13–18 kHz</code> 以上会急剧衰减。语谱图隐写正是利用这段“<strong>人耳不敏感，但无损或高码率 44.1 kHz 音频采样仍完整保留频带（奈奎斯特上限 <code>22.05 kHz</code>）</strong>”的黄金带（如 <code>12–18 kHz</code>）：</p>
+<p>具体合成遵循 <strong>短时傅里叶逆变换（ISTFT）与重叠相加（OLA, Overlap-Add）</strong> 三步链路：
+1. <strong>点阵映射到频谱网格</strong>：准备一张二值点阵图（如显示 ASCII 文本 <code>STEG{SPECTR0}</code> 的像素矩阵），纵轴线性映射至 <code>12–17 kHz</code> 频率 bin，横轴对应连续的时间帧切片；
+2. <strong>Hann 窗加权与正弦能量注入</strong>：对当前时间帧内点亮的网格频点赋予微弱幅值，通过加 Hann 窗的逆变换把频域点亮分量转化为窄带高频正弦短波叠加回原音频载体；
+3. <strong>全局相位连续性约束</strong>：这是合成清晰的细节命门——逐帧合成高频正弦分量时，每个频点 <code>f</code> 在不同帧的起始相位必须严格按<strong>全局采样绝对时间 <code>t</code> 对齐计算 <code>φ = 2π · f · t</code></strong>。如果每帧偷懒从 <code>0</code> 相位起振，相邻重叠窗在 Overlap-Add 叠加时会彼此产生随机反相干涉，最终在语谱图上画出断断续续、残缺斑驳的文字笔画。</p>
+<h3>2. 海森堡–加博尔时频测不准权衡（最核心信号处理原理）</h3>
+<p>为什么有时候分析者拿频谱图工具去扫一段藏了语谱画的音频，明明音频里真有文字，肉眼看出来的却要么是纵向糊成一根柱子、要么是横向糊成一片彩云？</p>
+<p>这不是代码写错了，而是自然界信号分析无法违背的<strong>海森堡–加博尔不确定性原理（Heisenberg–Gabor Uncertainty Principle）</strong>：</p>
+<pre><code class="language-text">Δt · Δf ≥ 1 / (4π)       其中频率间隔   Δf = f_s / N   ，窗时间跨度   Δt = N / f_s
+</code></pre>
+<p>以标准 <code>fs = 44,100 Hz</code> 采样率为例，切换三种经典 FFT 分析窗长 <code>N</code> 时，分辨率会呈现严格的反比消长：</p>
+<table>
+<thead>
+<tr>
+<th>FFT 窗长 <code>N</code></th>
+<th>时间窗跨度 <code>Δt</code></th>
+<th>频率分辨率 <code>Δf</code></th>
+<th>语谱图渲染表现特征</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><code>512</code></strong></td>
+<td><strong><code>11.6 ms</code></strong></td>
+<td><code>86.1 Hz</code></td>
+<td><strong>时间敏锐、频率粗糙</strong>：每个字符左起右止的竖直分隔极锐利，但纵向不同横笔画上下粘连糊成色块</td>
+</tr>
+<tr>
+<td><strong><code>1024</code></strong></td>
+<td><code>23.2 ms</code></td>
+<td><code>43.1 Hz</code></td>
+<td><strong>均衡折中</strong>：兼顾纵横两个方向的可读轮廓，常用于中高频图文通用侦察</td>
+</tr>
+<tr>
+<td><strong><code>2048</code></strong></td>
+<td><code>46.4 ms</code></td>
+<td><strong><code>21.5 Hz</code></strong></td>
+<td><strong>频率敏锐、时间拖拽</strong>：行间细线极其锐利分明，但窗太宽跨越多个点阵时间列，相邻窄字符在横向上拖尾重叠</td>
+</tr>
+</tbody>
+</table>
+<p>因此，在隐藏高频频谱画与进行频谱分析提取时，<strong>写入端的时间列步长与提取端观测的 FFT 窗长选择必须服从折中匹配</strong>；同时这类隐写在分析者一旦打开对数 dB 能量语谱图拉高 <code>12–18 kHz</code> 对比度时几乎“裸奔”，也惧怕强力低通滤波器或低码率 MP3 直接一刀切除 16 kHz 以上高频。</p>
+<hr>
+<h2>第 9 讲 · 音频 CTF 取证：先看语谱图，再试 WAV LSB（P09）</h2>
+<p>上一讲从嵌入者视角讲了如何把文字画到高频语谱图。现在换成分析者视角：拿到一个可疑 WAV，<strong>先看什么、怎么快速判断、什么时候才该去扫 LSB</strong>。</p>
+<h3>1. 先认 WAV：RIFF 头、PCM 与样本率</h3>
+<p>标准 WAV 以 <code>RIFF</code> 开头，第 8 字节开始是 <code>WAVE</code>，随后是 <code>fmt</code> 与 <code>data</code> 块。CTF 里需要先确认三件事：</p>
+<ul>
+<li>采样率（常见 <code>44.1 kHz</code> / <code>22.05 kHz</code> / <code>8 kHz</code>）；</li>
+<li>声道数（单声道 / 双声道）；</li>
+<li>位深（<code>16-bit PCM</code> 才能直接做采样最低位 LSB）。</li>
+</ul>
+<p>如果文件实际是 MP3/AAC 伪装成 WAV，或者位深是 8-bit / 24-bit，LSB 的提取参数就完全不同，必须先纠正格式认知。StegLab 会在分析页直接显示真实类型、采样率、声道数、时长、峰值与 RMS。</p>
+<h3>2. 语谱图：CTF 音频题的第一现场</h3>
+<p>音频是一维时间序列，但只要做<strong>短时傅里叶变换（STFT）</strong>，按时间切片、加 Hann 窗、对每帧做 FFT，就能得到横轴时间、纵轴频率、亮度代表能量的二维语谱图。</p>
+<p>CTF 中最常见的音频隐写，就是把 Flag 的点阵文字用 ISTFT 叠加到 <code>12–18 kHz</code> 高频段。分析步骤：</p>
+<ol>
+<li>先看全频段 0–22 kHz，确认整体能量分布；</li>
+<li>勾选“高频放大 10–20 kHz”，把 14–18 kHz 拉满屏幕；</li>
+<li>在 FFT 窗长 <code>512 / 1024 / 2048</code> 之间切换。</li>
+</ol>
+<p>这里就是前一讲的<strong>时频测不准原理</strong>：窗长越大，频率分辨率越高，文字上下笔画更锐利，但时间分辨率变差，左右会拖影；窗长越小，时间边界清楚，频率方向却糊成一片。CTF 读字通常取 <code>1024</code> 或 <code>2048</code>。</p>
+<h3>3. WAV LSB：容量最大、参数最多的一类</h3>
+<p>16-bit PCM 每个采样用 <code>i16</code> 表示，最低 1–2 bit 的改动对听感几乎没有影响。理论容量：</p>
+<p><code>C = floor(采样总数 × 每采样位数 / 8)</code>（字节）</p>
+<p>例如 <code>44.1 kHz</code> 单声道 10 秒、每采样 1 bit，容量约 <code>55 KB</code>，足以藏下大多数 Flag。</p>
+<p>但提取端参数必须与嵌入端一致：</p>
+<ul>
+<li><strong>每采样位数</strong>：先 1 bit，再 2 bit；</li>
+<li><strong>写入顺序</strong>：顺序，或基于口令/Seed 的 PRNG 采样索引置乱；</li>
+<li><strong>载荷模式</strong>：Framed（带 Magic / 长度 / CRC / 可选口令）还是 Raw（<code>\0</code> 结尾）；</li>
+<li><strong>口令</strong>：若 Framed 载荷被 ChaCha20 加密，必须提供正确口令。</li>
+</ul>
+<p>StegLab 的音频页把这几组参数直接放在左侧，提取失败时可通过错误类型区分“没找到载荷”“CRC 损坏”“口令错误”。</p>
+<h3>4. 一套可复用的音频 CTF 流程</h3>
+<ol>
+<li><strong>波形</strong>：看削波、静音段、周期脉冲，先排除音频本身异常；</li>
+<li><strong>语谱图</strong>：全频段 → 高频放大 → 调 FFT 窗长，肉眼读 Flag；</li>
+<li><strong>LSB</strong>：1 bit / 2 bit、顺序 / PRNG、Framed / Raw 逐个尝试；</li>
+<li><strong>试听与 CLI 复核</strong>：原音/载密音切换，确认无明显爆音；用 <code>steg-cli extract audio</code> 再跑一遍，避免 GUI 参数看错。</li>
+</ol>
+<blockquote>
+<p><strong>边界</strong>：回声隐藏、实倒谱等更复杂的音频隐写属于进阶内容，当前 StegLab 精简版不默认提供；遇到这类题应结合 Audacity、Python/NumPy 或专用脚本分析。</p>
+</blockquote>
+<hr>
+<h2>第 10 讲 · 文本隐写：Unicode 编码缝隙与空白折叠机制（P10）</h2>
+<p>告别图像像素和音频样本这些拥有“连续物理数值”的载体后，最后看最具挑战性的第三大模态：<strong>离散纯文本（Text Steganography）</strong>。</p>
+<p>纯文本不能把某个汉字的“笔画灰度调亮 +1”，也无法在句号后面混入 0.6 毫秒微回响——<strong>改错任何一个可见字符，句意都会当场露馅或变成错别字</strong>。因此文本隐写只能深入字符编码协议栈与富文本排版引擎的缝隙里寻找容身之处。主要有三条代表性路径：</p>
+<h3>1. 不可见 Unicode 零宽字符（ZWC, Zero-Width Characters）</h3>
+<p>Unicode 标准为了支持阿拉伯文、希伯来文及复杂连字排版，定义了数个在正常屏幕上占据 <strong>0 像素显示宽度</strong>的控制码点。选取其中四个字符即可构造一个 <code>2 bit / 字符</code> 的四进制字母表：</p>
+<table>
+<thead>
+<tr>
+<th>编码比特</th>
+<th>Unicode 码点</th>
+<th>字符名称</th>
+<th>UTF-8 真实字节序列</th>
+<th>单字符存储开销</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>00</code></td>
+<td><code>U+200B</code></td>
+<td>ZWSP（零宽空格）</td>
+<td><code>E2 80 8B</code></td>
+<td>3 字节</td>
+</tr>
+<tr>
+<td><code>01</code></td>
+<td><code>U+200C</code></td>
+<td>ZWNJ（零宽不连字）</td>
+<td><code>E2 80 8C</code></td>
+<td>3 字节</td>
+</tr>
+<tr>
+<td><code>10</code></td>
+<td><code>U+200D</code></td>
+<td>ZWJ（零宽连接符）</td>
+<td><code>E2 80 8D</code></td>
+<td>3 字节</td>
+</tr>
+<tr>
+<td><code>11</code></td>
+<td><code>U+FEFF</code></td>
+<td>BOM / ZWNBSP（零宽不换行空格）</td>
+<td><code>EF BB BF</code></td>
+<td>3 字节</td>
+</tr>
+</tbody>
+</table>
+<p>把比特流两位一组转成这四种零宽控制码，均匀穿插在中文词间、句子标点之后，无论浏览器、Word 还是普通聊天软件，渲染出来的行距与字符位置都一模一样，而且普通复制粘贴通常会带着这些控制码一起走。</p>
+<p><strong>暴露与清洗路径</strong>：在幻灯片 X 光透视下这些码点会立刻现出原形；同时在取证审计中，只需对比“<strong>可见字符总数 vs UTF-8 实际字节数</strong>”——每个零宽字符都要实打实消耗 3 字节，比例异常升高立刻告破。另外部分严格的安全网关或富文本清洗器会直接过滤控制区段字符。</p>
+<h3>2. 跨文字区块同形异体字替换（Homoglyph Substitution）</h3>
+<p>在包含拉丁字母、英文代码片段或混合外文的文本里，隐藏方可以利用不同文字系统之间令人真假难辨的“双胞胎字形”。例如西里尔字母（Cyrillic）与希腊字母（Greek）中有不少字模在绝大多数衬线/无衬线字体里与标准英文字母肉眼完全一致：</p>
+<ul>
+<li>拉丁 <strong><code>a</code></strong> (<code>U+0061</code>) ↔ 西里尔 <strong><code>а</code></strong> (<code>U+0430</code>)</li>
+<li>拉丁 <strong><code>s</code></strong> (<code>U+0073</code>) ↔ 西里尔 <strong><code>ѕ</code></strong> (<code>U+0455</code>)</li>
+<li>拉丁 <strong><code>o</code></strong> (<code>U+006F</code>) ↔ 西里尔 <strong><code>о</code></strong> (<code>U+043E</code>)</li>
+<li>拉丁 <strong><code>u</code>/<code>v</code></strong> 等 ↔ 希腊 <strong><code>υ</code></strong> (<code>U+03C5</code>)</li>
+</ul>
+<p>编码规则极为简单：遍历文本中支持映射的拉丁字母槽位——<strong>保持原拉丁字母不动记作 bit <code>0</code>，替换成对应的跨区同形字则记作 bit <code>1</code></strong>，于是每个可映射英文字母可携带 <strong>1 bit</strong>。注意这项技术强依赖拉丁可用字符密度（纯汉字文章几乎没有此类映射槽位）。</p>
+<p>它与网络安全里臭名昭著的 <strong>IDN 国际化域名钓鱼攻击</strong>（比如用西里尔字符伪造看似一模一样的银行域名绕过正则和人眼查验）完全同源；防御与取证工具通常依靠<strong>混合脚本一致性检测（Mixed-Script Detection）</strong>（一句英文单词内部突然出现西里尔 UTF-8 码点）或 <strong>Unicode NFKC 规范化校验</strong>一举抓现行。</p>
+<h3>3. 行尾空白折叠机制（SNOW 风格：Space &amp; Tab Steganography）</h3>
+<p>Markdown 渲染器、HTML 网页浏览器以及众多阅读器在排版时，会自动折叠并忽略每行文本末尾多余的空格与制表符。利用这个排版惰性，隐写方可以在正文的每一行换行符 <code>\n</code> 之前悄悄追加空白序列：
+- 空格 <strong><code>0x20</code></strong> 代表 bit <strong><code>0</code></strong>；
+- 制表符 <strong><code>\t</code> (<code>0x09</code>)</strong> 代表 bit <strong><code>1</code></strong>；
+视每行尾随字符数可灵活写入 <code>1–8 bit</code> 不等。</p>
+<p>然而，它的实际<strong>抗清洗能力最弱</strong>：别说社交媒体重新格式化文本，开发者自己的代码编辑器只要开启了“保存时自动清除行尾空格（Trim Trailing Whitespace）”，或者经过一次 <code>git diff</code> 审计，尾随的 <code>20 09 20</code> 字节流不仅立刻会被扫地出门，而且会在代码审查界面亮起刺眼的红色尾随标示块。</p>
+<hr>
+<h2>第 11 讲 · 全景汇总：九项跨模态隐写/取证矩阵与三条通用原则（P11）</h2>
+<p>至此，我们已经横向穿过了三大模态的九项代表性技术。收尾之前，把它们放进同一张全景表：</p>
+<table>
+<thead>
+<tr>
+<th>隐写 / 取证技术</th>
+<th>模态</th>
+<th>载体冗余或分析入口</th>
+<th>典型容量</th>
+<th>主要脆弱点</th>
+<th>典型检测 / 取证手段</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>图像空域 LSB</strong></td>
+<td>图像</td>
+<td>像素 RGB 最低 1–4 bit</td>
+<td>高</td>
+<td>有损压缩 / 缩放 / 滤波</td>
+<td>Bit 0–7 位平面、通道分离、差分、LSB 扫描</td>
+</tr>
+<tr>
+<td><strong>PNG 自定义 Chunk</strong></td>
+<td>图像</td>
+<td>IDAT 之后的私有辅助块 / 文本块</td>
+<td>极高</td>
+<td>重新编码另存</td>
+<td>PNG 结构树、CRC、<code>tEXt/zTXt</code> 提取</td>
+</tr>
+<tr>
+<td><strong>PNG EOF 尾附</strong></td>
+<td>图像</td>
+<td><code>IEND</code> 之后的尾部字节</td>
+<td>极高</td>
+<td>重编码 / 截断</td>
+<td>文件尾 Hex、内嵌文件签名扫描与 carve</td>
+</tr>
+<tr>
+<td><strong>WAV 时域 LSB</strong></td>
+<td>音频</td>
+<td>16-bit PCM 采样最低 1–2 bit</td>
+<td>极高</td>
+<td>MP3/AAC 转码、重采样</td>
+<td>低位熵、参数组合尝试、SNR 审计</td>
+</tr>
+<tr>
+<td><strong>STFT 语谱图文字</strong></td>
+<td>音频</td>
+<td>12–18 kHz 高频能量带</td>
+<td>中</td>
+<td>低通滤波、高频截断</td>
+<td>高频语谱图直读、FFT 窗长切换、点阵 OCR</td>
+</tr>
+<tr>
+<td><strong>WAV 头尾 / 内嵌文件</strong></td>
+<td>音频</td>
+<td><code>RIFF/WAVE</code> 头、data 尾与附加字节</td>
+<td>高</td>
+<td>重新编码 / 截断</td>
+<td>魔术字节、尾 Hex、strings、carve</td>
+</tr>
+<tr>
+<td><strong>零宽字符（ZWC）</strong></td>
+<td>文本</td>
+<td><code>U+200B/C/D/FEFF</code> 零渲染码点</td>
+<td>中</td>
+<td>富文本清洗 / 控制符过滤</td>
+<td>X 光透视、字节数 / 可见字符数比、Hex</td>
+</tr>
+<tr>
+<td><strong>Unicode 同形字</strong></td>
+<td>文本</td>
+<td>拉丁 ↔ 西里尔 / 希腊同形字</td>
+<td>低–中</td>
+<td>脚本规范化 / 输入法替换</td>
+<td>X 光红底标记、码点与脚本检查</td>
+</tr>
+<tr>
+<td><strong>行尾空白 SNOW</strong></td>
+<td>文本</td>
+<td>行尾空格 <code>0x20</code> / Tab <code>0x09</code></td>
+<td>低–中</td>
+<td>编辑器自动清除行尾空白</td>
+<td>X 光 <code>· / →</code>、UTF-8 Hex、行尾审计</td>
+</tr>
+</tbody>
+</table>
+<h3>结语：三条通用原则</h3>
+<ol>
+<li><strong>容量与鲁棒性天然对立</strong>：空域 LSB、PNG 私有块、EOF 尾附、PCM 时域 LSB 容量大，但一次重编码或格式规范化就可能归零；频谱图文字直观，却害怕低通滤波。没有全能载体，只有场景权衡。</li>
+<li><strong>CTF 分析顺序比工具本身更重要</strong>：先认魔术字节与文件尾，再 strings / carve，再做结构解析，最后才进入位平面、语谱图与 Hex。顺序错了，就会在错误层面浪费大量时间。</li>
+<li><strong>工具是入口，不是边界</strong>：StegLab 覆盖最常见、最值得先试的一层；复杂 DCT/FFT 水印、伪加密 ZIP、二维码、流量分析要立刻切换到专用工具。</li>
+</ol>
+<p>技术形态会不断演进，但背后的核心规律不变——<strong>理解载体的冗余、结构边界与信号投影，才能同时掌握隐藏与发现的双重视角</strong>。谢谢大家！</p>
+</body>
+</html>
